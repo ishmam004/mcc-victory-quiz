@@ -1,0 +1,279 @@
+// Everything runs in the browser. Nothing is sent to any server.
+import { QUESTIONS } from "./questions.js";
+
+const $ = (id) => document.getElementById(id);
+const DURATION = 10 * 60 * 1000;
+const KEY = "mccvq-selftest";
+
+// Storage can be blocked (private windows); the quiz still works without it.
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } },
+  set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* ignore */ } },
+};
+
+const state = { running: false, answers: {}, index: 0, deadline: 0, tick: null, result: null, name: "", image: null };
+const save = () => store.set({
+  name: state.name, result: state.result,
+  attempt: state.running ? { answers: state.answers, deadline: state.deadline } : null,
+});
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function show(view) {
+  document.querySelectorAll("[data-view]").forEach((s) => { s.hidden = s.dataset.view !== view; });
+  window.scrollTo(0, 0);
+}
+
+// ── Quiz ─────────────────────────────────────────────────
+function startQuiz(saved) {
+  Object.assign(state, {
+    running: true, index: 0, result: null, image: null,
+    answers: saved?.answers ?? {}, deadline: saved?.deadline ?? Date.now() + DURATION,
+  });
+  save();
+  $("time-warning").textContent = "";
+  buildPalette();
+  show("quiz");
+  renderQuestion();
+  clearInterval(state.tick);
+  state.tick = setInterval(updateTimer, 250);
+  updateTimer();
+}
+
+function updateTimer() {
+  const left = Math.max(0, state.deadline - Date.now());
+  const secs = Math.ceil(left / 1000);
+  $("timer").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  $("timer").classList.toggle("low", secs <= 60);
+  if (secs === 60) $("time-warning").textContent = "One minute left.";
+  if (left === 0) {
+    if ($("confirm").open) $("confirm").close("cancel");
+    finish();
+  }
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[state.index];
+  const multi = q.type === "multi";
+  const chosen = state.answers[q.id] ?? [];
+  const hint = multi ? "Select all correct answers." : q.type === "truefalse" ? "True or False?" : "Select one answer.";
+  const fieldset = el("fieldset", {}, el("legend", { textContent: q.text, tabIndex: -1 }), el("p", { className: "hint", textContent: hint }));
+  q.options.forEach((text, i) => {
+    const input = el("input", { type: multi ? "checkbox" : "radio", name: q.id, checked: chosen.includes(i), value: String(i) });
+    input.addEventListener("change", () => {
+      state.answers[q.id] = [...fieldset.querySelectorAll("input:checked")].map((x) => Number(x.value));
+      save();
+      updateProgress();
+    });
+    fieldset.append(el("label", { className: "option" }, input, el("span", { textContent: text })));
+  });
+  $("question-form").replaceChildren(fieldset);
+  $("prev").disabled = state.index === 0;
+  $("next").disabled = state.index === QUESTIONS.length - 1;
+  updateProgress();
+}
+
+const answeredCount = () => QUESTIONS.filter((q) => state.answers[q.id]?.length).length;
+
+function updateProgress() {
+  $("progress-label").textContent = `Question ${state.index + 1} of ${QUESTIONS.length}`;
+  $("progress").max = QUESTIONS.length;
+  $("progress").value = answeredCount();
+  [...$("palette").children].forEach((b, i) => {
+    const done = Boolean(state.answers[QUESTIONS[i].id]?.length);
+    b.classList.toggle("answered", done);
+    b.setAttribute("aria-label", `Question ${i + 1}, ${done ? "answered" : "not answered"}`);
+    i === state.index ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current");
+  });
+}
+
+function goTo(i) {
+  state.index = Math.min(Math.max(i, 0), QUESTIONS.length - 1);
+  renderQuestion();
+  window.scrollTo(0, 0);
+  $("question-form").querySelector("legend").focus({ preventScroll: true });
+}
+
+function buildPalette() {
+  $("palette").replaceChildren(...QUESTIONS.map((_, i) =>
+    el("button", { type: "button", textContent: String(i + 1), onclick: () => goTo(i) })));
+}
+
+function finish() {
+  if (!state.running) return;
+  clearInterval(state.tick);
+  state.running = false;
+  // One point only for the exact set of correct options.
+  const score = QUESTIONS.filter((q) => {
+    const given = state.answers[q.id] ?? [];
+    return given.length === q.answer.length && q.answer.every((x) => given.includes(x));
+  }).length;
+  const timeMs = Math.min(DURATION, DURATION - Math.max(0, state.deadline - Date.now()));
+  state.result = { score, total: QUESTIONS.length, timeMs, date: Date.now() };
+  save();
+  showResult();
+}
+
+// ── Result and score card ────────────────────────────────
+const percentOf = (r) => Math.round((r.score / r.total) * 100);
+
+function showResult() {
+  const r = state.result;
+  const percent = percentOf(r);
+  const secs = Math.round(r.timeMs / 1000);
+  $("result-score").textContent = r.score;
+  $("result-total").textContent = `out of ${r.total}`;
+  $("result-detail").textContent = `${percent}% in ${Math.floor(secs / 60)} min ${secs % 60} sec`;
+  $("result-message").textContent =
+    percent >= 90 ? "Outstanding. You know this history in detail." :
+    percent >= 70 ? "Very well done. A strong grasp of 1971." :
+    percent >= 50 ? "A good effort. There is more of the story to explore." :
+    "Thank you for taking part. Victory Day is a good time to read more about 1971.";
+  $("name").value = state.name;
+  $("card-area").hidden = true;
+  $("share-note").hidden = true;
+  show("results");
+  $("result-title").focus({ preventScroll: true });
+}
+
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = src;
+});
+
+const FONT = '"Anek Latin", "Hind Siliguri", system-ui, sans-serif';
+
+async function drawCard(name, r) {
+  // Web fonts are optional: if they fail to load, system fonts are used.
+  await Promise.allSettled([document.fonts.load(`800 80px "Anek Latin"`), document.fonts.load(`600 80px "Hind Siliguri"`, name)]);
+  const logo = await loadImage("./assets/bupmcc-logo.png");
+
+  const canvas = el("canvas", { width: 1080, height: 1350 });
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#0b1b3f";
+  g.fillRect(0, 0, 1080, 1350);
+
+  const logoWidth = 640; // height follows the original proportions
+  g.drawImage(logo, (1080 - logoWidth) / 2, 70, logoWidth, logoWidth * logo.naturalHeight / logo.naturalWidth);
+
+  g.textAlign = "center";
+  const text = (value, y, size, weight = 600, colour = "#fff") => {
+    g.fillStyle = colour;
+    do { g.font = `${weight} ${size}px ${FONT}`; size -= 2; } while (g.measureText(value).width > 960 && size > 24);
+    g.fillText(value, 540, y);
+  };
+  text("MCC Victory Quiz 2026", 370, 76, 800);
+  text("The Liberation War of 1971", 430, 40, 500, "#b9c9f5");
+  text(name, 565, 84, 700);
+
+  g.beginPath(); g.arc(540, 850, 220, 0, Math.PI * 2);
+  g.fillStyle = "#c01d32"; g.fill();
+  g.lineWidth = 30; g.strokeStyle = "#00805d"; g.stroke();
+  text(String(r.score), 885, 210, 800);
+  text(`out of ${r.total}`, 970, 48);
+
+  text(`${percentOf(r)}% score`, 1180, 56, 700);
+  const date = new Date(r.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dhaka" });
+  text(date, 1250, 36, 500, "#b9c9f5");
+  return canvas;
+}
+
+$("card-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("name").value.replace(/\s+/g, " ").trim();
+  $("name-error").hidden = Boolean(name);
+  $("name").setAttribute("aria-invalid", String(!name));
+  if (!name) return $("name").focus();
+  state.name = name;
+  save();
+  try {
+    const canvas = await drawCard(name, state.result);
+    const url = canvas.toDataURL("image/png");
+    // Prepared now so that saving and sharing happen directly on the tap.
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    state.image = { url, file: new File([blob], "mcc-victory-quiz-score.png", { type: "image/png" }) };
+    $("card").src = url;
+    $("card").alt = `Score card: ${name}, ${state.result.score} out of ${state.result.total}`;
+    $("card-area").hidden = false;
+    $("card-area").scrollIntoView({ block: "start" });
+  } catch (err) {
+    console.error(err);
+    $("name-error").textContent = "Could not make the picture. Take a screenshot of your score instead.";
+    $("name-error").hidden = false;
+  }
+});
+// A changed name needs a new card, so the old one is hidden.
+$("name").addEventListener("input", () => { $("card-area").hidden = true; });
+
+function download() {
+  el("a", { href: state.image.url, download: state.image.file.name }).click();
+}
+$("save").addEventListener("click", download);
+
+const note = (text) => { $("share-note").textContent = text; $("share-note").hidden = !text; };
+
+// Websites cannot attach a picture to a Facebook post by link. Phones can hand the
+// picture to the Facebook app through the share menu; otherwise we save it first.
+$("share").addEventListener("click", async () => {
+  note("");
+  const files = [state.image.file];
+  if (navigator.canShare?.({ files })) {
+    try {
+      await navigator.share({ files, title: "MCC Victory Quiz 2026" });
+      return;
+    } catch (err) {
+      if (err.name === "AbortError") return; // the person closed the share menu
+      console.error(err);
+    }
+  }
+  download();
+  const quizUrl = location.origin + location.pathname;
+  window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(quizUrl)}`, "_blank", "noopener");
+  note("Your score card has been saved. In the Facebook window, add the saved picture to your post. If no window opened, open Facebook and upload it.");
+});
+
+// ── Buttons and start-up ─────────────────────────────────
+$("start").addEventListener("click", () => startQuiz());
+$("again").addEventListener("click", () => startQuiz());
+$("question-form").addEventListener("submit", (e) => e.preventDefault());
+$("prev").addEventListener("click", () => goTo(state.index - 1));
+$("next").addEventListener("click", () => goTo(state.index + 1));
+$("submit").addEventListener("click", () => {
+  const blank = QUESTIONS.length - answeredCount();
+  $("confirm-text").textContent = blank
+    ? `${blank} question${blank === 1 ? " is" : "s are"} still unanswered.`
+    : "All questions are answered.";
+  $("confirm").returnValue = "";
+  $("confirm").showModal();
+});
+$("confirm").addEventListener("close", () => { if ($("confirm").returnValue === "submit") finish(); });
+
+// Photographs are listed in assets/photos/photos.json. The section stays hidden if empty.
+async function loadGallery() {
+  try {
+    const photos = await (await fetch("./assets/photos/photos.json")).json();
+    if (!photos.length) return;
+    $("gallery-grid").replaceChildren(...photos.map((p) =>
+      el("figure", {},
+        el("img", { src: `./assets/photos/${p.file}`, alt: p.alt, loading: "lazy" }),
+        el("figcaption", { textContent: `${p.caption} Credit: ${p.credit}` }))));
+    $("gallery").hidden = false;
+  } catch (err) {
+    console.warn("Gallery not loaded", err);
+  }
+}
+loadGallery();
+
+// A refresh resumes an unfinished quiz, or returns to the last score.
+const saved = store.get();
+state.name = saved.name ?? "";
+if (saved.attempt) startQuiz(saved.attempt);
+else if (saved.result) { state.result = saved.result; showResult(); }
+else show("home");
+$("home-link").addEventListener("click", (e) => { e.preventDefault(); if (!state.running) show("home"); });
