@@ -1,9 +1,11 @@
 // Everything runs in the browser. Nothing is sent to any server.
-import { QUESTIONS } from "./questions.js";
+import { QUESTIONS } from "./questions.js?v=20261213b";
 
 const $ = (id) => document.getElementById(id);
 const DURATION = 2 * 60 * 1000;
-const KEY = "mccvq-selftest";
+// Change VERSION whenever you edit questions.js, so browsers load the new copy
+// and nobody resumes an old attempt.
+const KEY = "mccvq-selftest-v2";
 
 // Storage can be blocked (private windows); the quiz still works without it.
 const store = {

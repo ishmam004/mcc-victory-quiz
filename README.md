@@ -14,6 +14,8 @@ and save or share a score card. No server, accounts or payment. Nothing is colle
 ## Change the questions
 Edit `questions.js`. `answer` counts from 0: `[0]` is the first option, `[0, 2]` the first and third.
 On GitHub, open the file, press the pencil icon, edit and commit.
+Then change the `?v=` number in `index.html` (two places) and `script.js` (one place) to anything new,
+so visitors' browsers load the new questions instead of an old saved copy.
 
 ## Preview on your computer
 Run `python3 -m http.server 8000` in the folder and open `http://localhost:8000`.
