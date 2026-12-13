@@ -2,7 +2,7 @@
 import { QUESTIONS } from "./questions.js";
 
 const $ = (id) => document.getElementById(id);
-const DURATION = 10 * 60 * 1000;
+const DURATION = 2 * 60 * 1000;
 const KEY = "mccvq-selftest";
 
 // Storage can be blocked (private windows); the quiz still works without it.
@@ -48,8 +48,8 @@ function updateTimer() {
   const left = Math.max(0, state.deadline - Date.now());
   const secs = Math.ceil(left / 1000);
   $("timer").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  $("timer").classList.toggle("low", secs <= 60);
-  if (secs === 60) $("time-warning").textContent = "One minute left.";
+  $("timer").classList.toggle("low", secs <= 30);
+  if (secs === 30) $("time-warning").textContent = "30 seconds left.";
   if (left === 0) {
     if ($("confirm").open) $("confirm").close("cancel");
     finish();
@@ -156,7 +156,9 @@ async function drawCard(name, r) {
 
   const canvas = el("canvas", { width: 1080, height: 1350 });
   const g = canvas.getContext("2d");
-  g.fillStyle = "#0b1b3f";
+  const bg = g.createLinearGradient(0, 0, 1080, 1350);
+  bg.addColorStop(0, "#1f4fbf"); bg.addColorStop(0.55, "#0b1b3f"); bg.addColorStop(1, "#003d2e");
+  g.fillStyle = bg;
   g.fillRect(0, 0, 1080, 1350);
 
   const logoWidth = 640; // height follows the original proportions
@@ -173,8 +175,12 @@ async function drawCard(name, r) {
   text(name, 565, 84, 700);
 
   g.beginPath(); g.arc(540, 850, 220, 0, Math.PI * 2);
-  g.fillStyle = "#c01d32"; g.fill();
-  g.lineWidth = 30; g.strokeStyle = "#00805d"; g.stroke();
+  const disc = g.createLinearGradient(320, 630, 760, 1070);
+  disc.addColorStop(0, "#e8374d"); disc.addColorStop(1, "#8f1022");
+  g.fillStyle = disc; g.fill();
+  const ring = g.createLinearGradient(320, 630, 760, 1070);
+  ring.addColorStop(0, "#00a878"); ring.addColorStop(1, "#004d38");
+  g.lineWidth = 30; g.strokeStyle = ring; g.stroke();
   text(String(r.score), 885, 210, 800);
   text(`out of ${r.total}`, 970, 48);
 
