@@ -1,4 +1,4 @@
-# MCC Victory Quiz 2026
+# MCC Victory Day Quiz 2026
 
 A self-test quiz on the 1971 Liberation War. People take it, see their score, enter their name,
 and save or share a score card. No server, accounts or payment. Nothing is collected.

@@ -1,5 +1,5 @@
 // Everything runs in the browser. Nothing is sent to any server.
-import { QUESTIONS } from "./questions.js?v=20261213b";
+import { QUESTIONS } from "./questions.js?v=20261215a";
 
 const $ = (id) => document.getElementById(id);
 const DURATION = 2 * 60 * 1000;
@@ -172,7 +172,7 @@ async function drawCard(name, r) {
     do { g.font = `${weight} ${size}px ${FONT}`; size -= 2; } while (g.measureText(value).width > 960 && size > 24);
     g.fillText(value, 540, y);
   };
-  text("MCC Victory Quiz 2026", 370, 76, 800);
+  text("MCC Victory Day Quiz 2026", 370, 76, 800);
   text("The Liberation War of 1971", 430, 40, 500, "#b9c9f5");
   text(name, 565, 84, 700);
 
@@ -205,7 +205,7 @@ $("card-form").addEventListener("submit", async (event) => {
     const url = canvas.toDataURL("image/png");
     // Prepared now so that saving and sharing happen directly on the tap.
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    state.image = { url, file: new File([blob], "mcc-victory-quiz-score.png", { type: "image/png" }) };
+    state.image = { url, file: new File([blob], "mcc-victory-day-quiz-score.png", { type: "image/png" }) };
     $("card").src = url;
     $("card").alt = `Score card: ${name}, ${state.result.score} out of ${state.result.total}`;
     $("card-area").hidden = false;
@@ -233,7 +233,7 @@ $("share").addEventListener("click", async () => {
   const files = [state.image.file];
   if (navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ files, title: "MCC Victory Quiz 2026" });
+      await navigator.share({ files, title: "MCC Victory Day Quiz 2026" });
       return;
     } catch (err) {
       if (err.name === "AbortError") return; // the person closed the share menu
