@@ -1,11 +1,12 @@
-// Everything runs in the browser. Nothing is sent to any server.
-import { QUESTIONS } from "./questions.js?v=20261216b";
+// Entries and scoring go through the Google Apps Script in apps-script/Code.gs.
+// The browser never sees the correct answers, and Google's clock times each attempt.
+import { QUESTIONS } from "./questions.js?v=20261216c";
+import { API_URL } from "./config.js?v=20261216c";
 
 const $ = (id) => document.getElementById(id);
-const DURATION = 2 * 60 * 1000;
 // Change VERSION whenever you edit questions.js, so browsers load the new copy
 // and nobody resumes an old attempt.
-const KEY = "mccvq-selftest-v4";
+const KEY = "mccvq-contest-v1";
 
 // Storage can be blocked (private windows); the quiz still works without it.
 const store = {
@@ -13,11 +14,18 @@ const store = {
   set(value) { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* ignore */ } },
 };
 
-const state = { running: false, answers: {}, index: 0, deadline: 0, tick: null, result: null, name: "", image: null };
+const state = { running: false, sending: false, answers: {}, index: 0, deadline: 0, token: "", tick: null, result: null, name: "", image: null };
 const save = () => store.set({
   name: state.name, result: state.result,
-  attempt: state.running ? { answers: state.answers, deadline: state.deadline } : null,
+  attempt: state.running || state.sending ? { answers: state.answers, deadline: state.deadline, token: state.token, sending: state.sending } : null,
 });
+
+// Apps Script accepts a plain-text POST without a CORS preflight and returns JSON.
+async function api(payload) {
+  const res = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -33,8 +41,8 @@ function show(view) {
 // ── Quiz ─────────────────────────────────────────────────
 function startQuiz(saved) {
   Object.assign(state, {
-    running: true, index: 0, result: null, image: null,
-    answers: saved?.answers ?? {}, deadline: saved?.deadline ?? Date.now() + DURATION,
+    running: true, sending: false, index: 0, result: null, image: null,
+    answers: saved.answers ?? {}, deadline: saved.deadline, token: saved.token,
   });
   save();
   $("time-warning").textContent = "";
@@ -109,15 +117,32 @@ function finish() {
   if (!state.running) return;
   clearInterval(state.tick);
   state.running = false;
-  // One point only for the exact set of correct options.
-  const score = QUESTIONS.filter((q) => {
-    const given = state.answers[q.id] ?? [];
-    return given.length === q.answer.length && q.answer.every((x) => given.includes(x));
-  }).length;
-  const timeMs = Math.min(DURATION, DURATION - Math.max(0, state.deadline - Date.now()));
-  state.result = { score, total: QUESTIONS.length, timeMs, date: Date.now() };
+  state.sending = true;
   save();
-  showResult();
+  send();
+}
+
+// Sends the answers; Google scores them. A failed send can be retried, and a
+// repeated send gets the same stored result back.
+async function send() {
+  $("sending").hidden = false;
+  $("result-body").hidden = true;
+  $("send-error").hidden = true;
+  $("retry").hidden = true;
+  show("results");
+  $("sending-title").focus({ preventScroll: true });
+  try {
+    const r = await api({ action: "submit", token: state.token, answers: state.answers });
+    if (!r.ok) throw new Error(r.error);
+    state.sending = false;
+    state.result = { score: r.score, total: r.total, timeSec: r.timeSec, status: r.status, date: Date.now() };
+    save();
+    showResult();
+  } catch (err) {
+    console.error(err);
+    $("send-error").hidden = false;
+    $("retry").hidden = false;
+  }
 }
 
 // ── Result and score card ────────────────────────────────
@@ -126,7 +151,10 @@ const percentOf = (r) => Math.round((r.score / r.total) * 100);
 function showResult() {
   const r = state.result;
   const percent = percentOf(r);
-  const secs = Math.round(r.timeMs / 1000);
+  const secs = Math.round(r.timeSec);
+  $("sending").hidden = true;
+  $("result-body").hidden = false;
+  $("result-late").hidden = r.status !== "Late";
   $("result-score").textContent = r.score;
   $("result-total").textContent = `out of ${r.total}`;
   $("result-detail").textContent = `${percent}% in ${Math.floor(secs / 60)} min ${secs % 60} sec`;
@@ -246,9 +274,49 @@ $("share").addEventListener("click", async () => {
   note("Your score card has been saved. In the Facebook window, add the saved picture to your post. If no window opened, open Facebook and upload it.");
 });
 
+// ── Entry form ───────────────────────────────────────────
+const ENTRY_ERRORS = {
+  name: "Enter your name.",
+  id: "Enter your student ID: 4 to 20 letters or numbers.",
+  taken: "This student ID has already taken the quiz. Each ID gets one attempt.",
+  closed: "The quiz is closed. Thank you for your interest.",
+  network: "Could not reach the server. Check your connection and try again.",
+};
+function entryError(code, field) {
+  $("entry-error").textContent = ENTRY_ERRORS[code] ?? ENTRY_ERRORS.network;
+  $("entry-error").hidden = false;
+  $("entry-name").setAttribute("aria-invalid", String(field === "name"));
+  $("entry-id").setAttribute("aria-invalid", String(field === "id"));
+  (field === "id" ? $("entry-id") : field === "name" ? $("entry-name") : $("start")).focus();
+}
+
+$("entry-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("entry-name").value.replace(/\s+/g, " ").trim();
+  const studentId = $("entry-id").value.replace(/\s+/g, "").toUpperCase();
+  $("entry-error").hidden = true;
+  if (!name) return entryError("name", "name");
+  if (!/^[A-Z0-9-]{4,20}$/.test(studentId)) return entryError("id", "id");
+  $("start").disabled = true;
+  $("start").textContent = "Starting…";
+  try {
+    const r = await api({ action: "start", name, studentId });
+    if (!r.ok) return entryError(r.error, r.error === "taken" || r.error === "id" ? "id" : r.error === "name" ? "name" : null);
+    // Google's clock sets the deadline; the offset corrects a wrong phone clock.
+    const offset = r.serverNow - Date.now();
+    state.name = name;
+    startQuiz({ token: r.token, deadline: r.startedAt + r.duration - offset, answers: {} });
+  } catch (err) {
+    console.error(err);
+    entryError("network");
+  } finally {
+    $("start").disabled = false;
+    $("start").textContent = "Start quiz";
+  }
+});
+
 // ── Buttons and start-up ─────────────────────────────────
-$("start").addEventListener("click", () => startQuiz());
-$("again").addEventListener("click", () => startQuiz());
+$("retry").addEventListener("click", send);
 $("question-form").addEventListener("submit", (e) => e.preventDefault());
 $("prev").addEventListener("click", () => goTo(state.index - 1));
 $("next").addEventListener("click", () => goTo(state.index + 1));
@@ -281,7 +349,16 @@ loadGallery();
 // A refresh resumes an unfinished quiz, or returns to the last score.
 const saved = store.get();
 state.name = saved.name ?? "";
-if (saved.attempt) startQuiz(saved.attempt);
+if (saved.attempt?.sending) { Object.assign(state, saved.attempt); send(); }
+else if (saved.attempt) {
+  startQuiz(saved.attempt);
+  if (Date.now() >= state.deadline) finish();
+}
 else if (saved.result) { state.result = saved.result; showResult(); }
 else show("home");
+if (!API_URL) {
+  $("start").disabled = true;
+  $("entry-error").textContent = "The quiz is not open yet.";
+  $("entry-error").hidden = false;
+}
 $("home-link").addEventListener("click", (e) => { e.preventDefault(); if (!state.running) show("home"); });

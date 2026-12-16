@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..100,500..800&family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261216b">
+  <link rel="stylesheet" href="./style.css?v=20261216c">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -32,10 +32,16 @@
       <div class="hero">
         <div class="wrap">
           <h1>MCC Victory Day Quiz 2026</h1>
-          <p class="lede">Test what you know about the Liberation War of 1971. Twenty questions, two minutes, then get a score card to share.</p>
-          <div class="actions">
-            <button type="button" class="btn btn-red" id="start">Start quiz</button>
-          </div>
+          <p class="lede">Test what you know about the Liberation War of 1971. Twenty questions, two minutes, one attempt per student.</p>
+          <form id="entry-form" class="entry" novalidate>
+            <label for="entry-name">Your name</label>
+            <input id="entry-name" autocomplete="name" maxlength="60" required>
+            <label for="entry-id">Student ID</label>
+            <input id="entry-id" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required>
+            <p id="entry-error" class="error" role="alert" hidden></p>
+            <button type="submit" class="btn btn-red" id="start">Start quiz</button>
+            <p class="entry-note">You get one attempt. It counts as soon as you press Start.</p>
+          </form>
         </div>
       </div>
 
@@ -45,8 +51,10 @@
           <li>20 questions with a 2 minute limit, so about six seconds each. The quiz finishes itself when time runs out.</li>
           <li>Multiple-answer questions score only when you pick every correct option and no wrong one.</li>
           <li>One point per correct question. No negative marking.</li>
-          <li>You can take it as many times as you like.</li>
-          <li>Your name and score stay on your device unless you share them.</li>
+          <li>Each student ID can take the quiz once. Closing or refreshing the page does not give you a new attempt.</li>
+          <li>Prizes go to the highest scores. If scores are tied, the faster finish wins.</li>
+          <li>Winners must show the student ID card that matches the ID they entered.</li>
+          <li>Your name, student ID, answers and score are saved by the BUP Media &amp; Communication Club to run the quiz and pick winners.</li>
         </ul>
       </section>
 
@@ -73,10 +81,17 @@
     </section>
 
     <section data-view="results" class="wrap narrow results" hidden>
+      <div id="sending" class="sending" hidden>
+        <h1 tabindex="-1" id="sending-title">Submitting your answers…</h1>
+        <p id="send-error" class="error" role="alert" hidden>Could not reach the server. Check your connection and try again. Your answers are kept.</p>
+        <button type="button" class="btn btn-red btn-block" id="retry" hidden>Try again</button>
+      </div>
+      <div id="result-body">
       <h1 tabindex="-1" id="result-title">Your score</h1>
       <div class="score-disc"><span id="result-score"></span><small id="result-total"></small></div>
       <p class="message" id="result-message"></p>
       <p id="result-detail" class="muted"></p>
+      <p id="result-late" class="notice" hidden>Your answers arrived after the time limit, so this entry does not count for prizes.</p>
 
       <form id="card-form" novalidate>
         <label for="name">Your name, for the score card</label>
@@ -92,9 +107,9 @@
         <p id="share-note" class="notice" role="status" hidden></p>
         <p class="muted">If saving does not work, press and hold the picture, or take a screenshot.</p>
       </div>
+      </div>
 
-      <button type="button" class="btn btn-line btn-block" id="again">Take the quiz again</button>
-    </section>
+          </section>
   </main>
 
   <dialog id="confirm">
@@ -110,6 +125,6 @@
     <div class="wrap">BUP Media &amp; Communication Club</div>
   </footer>
 
-  <script type="module" src="./script.js?v=20261216b"></script>
+  <script type="module" src="./script.js?v=20261216c"></script>
 </body>
 </html>

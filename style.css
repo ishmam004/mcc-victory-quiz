@@ -116,3 +116,15 @@ footer { background: linear-gradient(90deg, #173e99, #0b1b3f 60%, #00513c); colo
 #card-area { margin-block: 1.5rem; }
 #card { display: block; width: 100%; height: auto; border-radius: .6rem; }
 .btn-facebook { background: linear-gradient(135deg, #2d7bf0, #0a58ca 55%, #08439c); color: #fff; }
+
+/* Entry form on the start page */
+.entry { display: grid; gap: .35rem; max-width: 24rem; margin-top: 1.5rem; }
+.entry label { font-weight: 600; margin-top: .5rem; }
+.entry input { font: inherit; padding: .7rem .8rem; border-radius: .6rem; border: 2px solid #ffffff55;
+  background: #ffffffee; color: var(--navy); }
+.entry input:focus { outline: 3px solid #00a878; outline-offset: 1px; }
+.entry input[aria-invalid="true"] { border-color: #ff8a98; }
+.entry .btn { margin-top: .9rem; justify-self: start; }
+.entry .error { color: #ffd2d8; font-weight: 600; }
+.entry-note { color: #d6e0ff; font-size: .95rem; margin-top: .3rem; }
+.sending { text-align: center; padding-block: 2rem; }
