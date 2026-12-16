@@ -1,8 +1,8 @@
 // Everything runs in the browser. Nothing is sent to any server.
-import { QUESTIONS } from "./questions.js?v=20261216a";
+import { QUESTIONS } from "./questions.js?v=20261216b";
 
 const $ = (id) => document.getElementById(id);
-const DURATION = 90 * 1000;
+const DURATION = 2 * 60 * 1000;
 // Change VERSION whenever you edit questions.js, so browsers load the new copy
 // and nobody resumes an old attempt.
 const KEY = "mccvq-selftest-v4";
