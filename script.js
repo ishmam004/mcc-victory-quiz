@@ -1,7 +1,7 @@
 // Entries and scoring go through the Google Apps Script in apps-script/Code.gs.
 // The browser never sees the correct answers, and Google's clock times each attempt.
-import { QUESTIONS } from "./questions.js?v=20261216c";
-import { API_URL } from "./config.js?v=20261216c";
+import { QUESTIONS } from "./questions.js?v=20261216d";
+import { API_URL } from "./config.js?v=20261216d";
 
 const $ = (id) => document.getElementById(id);
 // Change VERSION whenever you edit questions.js, so browsers load the new copy
