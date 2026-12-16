@@ -1,7 +1,7 @@
 // Entries and scoring go through the Google Apps Script in apps-script/Code.gs.
 // The browser never sees the correct answers, and Google's clock times each attempt.
-import { QUESTIONS } from "./questions.js?v=20261216f";
-import { API_URL } from "./config.js?v=20261216f";
+import { QUESTIONS } from "./questions.js?v=20261216g";
+import { API_URL, CLOSED } from "./config.js?v=20261216g";
 
 const $ = (id) => document.getElementById(id);
 // Change VERSION whenever you edit questions.js, so browsers load the new copy
@@ -356,9 +356,13 @@ else if (saved.attempt) {
 }
 else if (saved.result) { state.result = saved.result; showResult(); }
 else show("home");
-if (!API_URL) {
+if (!API_URL || CLOSED) {
   $("start").disabled = true;
-  $("entry-error").textContent = "The quiz is not open yet.";
+  $("entry-name").disabled = true;
+  $("entry-id").disabled = true;
+  $("entry-error").textContent = CLOSED
+    ? "The quiz is now closed. Thank you to everyone who took part."
+    : "The quiz is not open yet.";
   $("entry-error").hidden = false;
 }
 $("home-link").addEventListener("click", (e) => { e.preventDefault(); if (!state.running) show("home"); });
