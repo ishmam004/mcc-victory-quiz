@@ -38,7 +38,7 @@ function setup() {
   // Ranked by score (highest first), then completion time (fastest first).
   // Late and unfinished attempts are left out.
   board.getRange("A1").setFormula(
-    "=IFERROR({\"Rank\"; SEQUENCE(COUNTIF(Entries!H:H, \"Submitted\"))}, \"Rank\")");
+    "=IF(COUNTIF(Entries!H:H, \"Submitted\") = 0, \"Rank\", {\"Rank\"; SEQUENCE(COUNTIF(Entries!H:H, \"Submitted\"))})");
   board.getRange("B1").setFormula(
     "=QUERY(Entries!A:H, \"select B, A, E, G where H = 'Submitted' order by E desc, G asc label B 'Name', A 'Student ID', E 'Score', G 'Time (sec)'\", 1)");
   board.getRange("A1:E1").setFontWeight("bold");
